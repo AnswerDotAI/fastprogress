@@ -31,6 +31,7 @@ version = {attr = "fastprogress.__version__"}
 include = ["fastprogress"]
 
 [tool.nbdev]
+to_meta = ["export"]
 allowed_metadata_keys = ['solveit']
 allowed_cell_metadata_keys = ['solveit_ai']
 doc_path = 'docs'

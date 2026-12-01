@@ -18,9 +18,9 @@ dependencies = ['fastcore>=1.10.0', 'python-fasthtml>=0.12.34']
 Repository = "https://github.com/answerdotai/fastprogress"
 Documentation = "https://fastprogress.fast.ai/"
 
-[project.entry-points.nbdev]
-fastprogress = "fastprogress._modidx:d"
 
+[project.entry-points.fastship]
+fastprogress = "fastprogress._modidx:d"
 [project.optional-dependencies]
 dev = ['numpy']
 
@@ -30,13 +30,25 @@ version = {attr = "fastprogress.__version__"}
 [tool.setuptools.packages.find]
 include = ["fastprogress"]
 
-[tool.nbdev]
-to_meta = ["export"]
-allowed_metadata_keys = ['solveit']
-allowed_cell_metadata_keys = ['solveit_ai']
-doc_path = 'docs'
-branch = 'master'
-custom_sidebar = false
-
 [tool.chkstyle]
 skip_paths = ["_modidx.py"]
+
+[tool.fastship]
+to-meta = ["export"]
+allowed-metadata-keys = ['solveit']
+allowed-cell-metadata-keys = ['solveit_ai']
+output = 'docs'
+branch = 'master'
+math = "dollars"
+title = "fastprogress"
+site-url = "https://fastprogress.fast.ai"
+description = "A nested progress with plotting options for fastai"
+open-graph = true
+twitter-card = true
+toc = true
+exclude = ["fastprogress"]
+
+[[tool.fastship.tools]]
+icon = "github"
+href = "https://github.com/answerdotai/fastprogress"
+label = "GitHub"

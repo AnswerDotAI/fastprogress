@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fastprogress"
-dynamic = ["version"]
 description = "A nested progress with plotting options for fastai"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,6 +12,7 @@ authors = [{name = "Sylvain Gugger and Jeremy Howard", email = "info@fast.ai"}]
 keywords = ['jupyter', 'notebook', 'progressbar']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 4 - Beta", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=1.10.0', 'python-fasthtml>=0.12.34']
+version = "1.1.7"
 
 [project.urls]
 Repository = "https://github.com/answerdotai/fastprogress"
@@ -23,9 +23,6 @@ Documentation = "https://fastprogress.fast.ai/"
 fastprogress = "fastprogress._modidx:d"
 [project.optional-dependencies]
 dev = ['numpy']
-
-[tool.setuptools.dynamic]
-version = {attr = "fastprogress.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["fastprogress"]

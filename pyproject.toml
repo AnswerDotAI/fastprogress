@@ -35,7 +35,6 @@ to-meta = ["export"]
 allowed-metadata-keys = ['solveit']
 allowed-cell-metadata-keys = ['solveit_ai']
 output = 'docs'
-branch = 'master'
 math = "dollars"
 title = "fastprogress"
 site-url = "https://fastprogress.fast.ai"

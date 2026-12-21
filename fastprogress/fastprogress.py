@@ -8,7 +8,6 @@ __all__ = ['html_styles', 'NO_BAR', 'WRITER_FN', 'FLUSH', 'SAVE_PATH', 'SAVE_APP
 
 # %% #a68ac2e1
 import time,shutil
-from sys import stdout
 from warnings import warn
 
 from fastcore.utils import *
@@ -80,8 +79,7 @@ class ProgressBar:
     def __init__(self, gen, total=None, display=True, leave=True, parent=None, master=None, comment=''):
         store_attr()
         self.total = None if total=='noinfer' else len(gen) if total is None else total
-        if parent is None: self.leave,self.display = leave,display
-        else:
+        if parent is not None:
             self.leave,self.display = False,False
             parent.add_child(self)
         self.last_v = None
@@ -103,23 +101,22 @@ class ProgressBar:
 # %% #d0d4f893
 @patch
 def update(self:ProgressBar, val):
-    if self.last_v is None: 
-        self.on_iter_begin()
-        self.last_v = 0
-    if val == 0:
+    done = self.total is not None and val >= self.total
+    if val == 0 or self.last_v is None:
+        if self.last_v is None: self.on_iter_begin()
         self.start_t = self.last_t = time.time()
-        self.pred_t,self.last_v,self.wait_for = None,0,1
-        self.update_bar(0)
-    elif val<=self.first_its or val>=self.last_v+self.wait_for or (self.total and val>=self.total):
-        cur_t = time.time()
-        avg_t = (cur_t-self.start_t) / val
-        self.wait_for = max(int(self.update_every/(avg_t+1e-8)),1)
-        self.pred_t = None if self.total is None else avg_t * self.total
-        self.last_v,self.last_t = val,cur_t
-        self.update_bar(val)
-        if self.total is not None and val >= self.total:
-            self.on_iter_end()
-            self.last_v = None
+        self.pred_t,self.wait_for = None,1
+    elif done or val<=self.first_its or val>=self.last_v+self.wait_for:
+        self.last_t = time.time()
+        avg = (self.last_t-self.start_t) / val
+        self.wait_for = max(int(self.update_every/(avg+1e-8)), 1)
+        self.pred_t = None if self.total is None else avg*self.total
+    else: return
+    self.last_v = val
+    self.update_bar(val)
+    if done:
+        self.on_iter_end()
+        self.last_v = None
 
 @patch
 def on_iter_begin(self:ProgressBar):
@@ -136,18 +133,20 @@ def on_iter_end(self:ProgressBar):
 # %% #e6ca2d77
 @patch
 def __iter__(self:ProgressBar):
-    if self.total != 0: self.update(0)
+    if self.total == 0: return
+    self.update(0)
+    i = 0
     try:
-        for i,o in enumerate(self.gen):
-            if self.total and i >= self.total: break
+        for i,o in enumerate(self.gen, 1):
             yield o
-            self.update(i+1)
-        if self.total is None and self.last_v is not None:
-            self.total = i+1
-            self.update(self.total)
-    except Exception as e:
+            self.update(i)
+            if i == self.total: return
+        if self.total is None:
+            self.total = i
+            self.update(i)
+    except Exception:
         self.on_interrupt()
-        raise e
+        raise
 
 # %% #3f1a9fb0
 class MasterBar(ProgressBar):
@@ -158,7 +157,8 @@ class MasterBar(ProgressBar):
     def add_child(self, child): pass
     def write(self, line):      pass
     def update_graph(self, graphs, x_bounds, y_bounds): pass
-    def __iter__(self): yield from self.main_bar
+    def _time_text(self): return f'Total time: {format_time(time.time()-self.main_bar.start_t)}'
+    def __iter__(self): return iter(self.main_bar)
     def update(self, val): self.main_bar.update(val)
     def progress(self, *args, **kwargs): return self.pcls(*args, parent=self, **kwargs)
 
@@ -195,7 +195,7 @@ class NBMasterBar(MasterBar):
     pcls = NBProgressBar
     def __init__(self, gen, total=None, hide_graph=False, order=None, clean_on_interrupt=False, total_time=False,
             names=('train', 'valid'), hdrs=None):
-        super().__init__(gen, NBProgressBar, total)
+        super().__init__(gen, self.pcls, total)
         if order is None: order = ['pb1', 'text', 'pb2']
         store_attr('hide_graph,order,clean_on_interrupt,total_time,names,hdrs')
         self.report,self.lines,self.text_parts = [],[],[]
@@ -213,10 +213,11 @@ class NBMasterBar(MasterBar):
         if self.clean_on_interrupt: self.out.update(HTML(''))
 
     def on_iter_end(self):
-        import matplotlib.pyplot as plt
-        if hasattr(self, 'imgs_fig'): plt.close(); self.imgs_out.update(self.imgs_fig)
-        if hasattr(self, 'graph_fig'): plt.close(); self.graph_out.update(self.graph_fig)
-        hdr = [P(f'Total time: {format_time(time.time() - self.main_bar.start_t)}')] if self.total_time else []
+        if hasattr(self, 'graph_fig'):
+            import matplotlib.pyplot as plt
+            plt.close(self.graph_fig)
+            self.graph_out.update(self.graph_fig)
+        hdr = [P(self._time_text())] if self.total_time else []
         if hasattr(self, 'out'): self.out.update(Div(*hdr, *self.text_parts))
 
     def add_child(self, child):
@@ -240,12 +241,12 @@ def show_imgs(self:NBMasterBar, imgs, titles=None, cols=4, imgsize=4, figsize=No
     if self.hide_graph: return
     from IPython.display import display
     import matplotlib.pyplot as plt
-    rows = len(imgs)//cols if len(imgs)%cols == 0 else len(imgs)//cols + 1
+    rows = math.ceil(len(imgs) / cols)
     if figsize is None: figsize = (imgsize*cols, imgsize*rows)
-    self.imgs_fig, imgs_axs = plt.subplots(rows, cols, figsize=figsize)
+    self.imgs_fig, axes = plt.subplots(rows, cols, figsize=figsize, squeeze=False)
     if titles is None: titles = [None] * len(imgs)
-    for img, ax, title in zip(imgs, imgs_axs.flatten(), titles): img.show(ax=ax, title=title)
-    for ax in imgs_axs.flatten()[len(imgs):]: ax.axis('off')
+    for img, ax, title in zip(imgs, axes.flat, titles): img.show(ax=ax, title=title)
+    for ax in axes.flat[len(imgs):]: ax.axis('off')
     if not hasattr(self, 'imgs_out'): self.imgs_out = display(self.imgs_fig, display_id=True)
     else: self.imgs_out.update(self.imgs_fig)
     plt.close(self.imgs_fig)
@@ -260,8 +261,7 @@ def update_graph(self:NBMasterBar, graphs, x_bounds=None, y_bounds=None, figsize
         self.graph_fig, self.graph_ax = plt.subplots(1, figsize=figsize)
         self.graph_out = display(self.graph_ax.figure, display_id=True)
     self.graph_ax.clear()
-    if len(self.names) < len(graphs): self.names += [''] * (len(graphs) - len(self.names))
-    for g,n in zip(graphs,self.names): self.graph_ax.plot(*g, label=n)
+    for i,g in enumerate(graphs): self.graph_ax.plot(*g, label=self.names[i] if i<len(self.names) else '')
     self.graph_ax.legend(loc='upper right')
     if x_bounds is not None: self.graph_ax.set_xlim(*x_bounds)
     if y_bounds is not None: self.graph_ax.set_ylim(*y_bounds)
@@ -278,8 +278,7 @@ MAX_COLS = 160
 # %% #0735d900
 def printing():
     "`True` if we want to print progress"
-    if NO_BAR: return False
-    return getattr(stdout, 'isatty', False) or IN_NOTEBOOK or 'PYCHARM_HOSTED' in os.environ
+    return not NO_BAR and (IN_NOTEBOOK or 'PYCHARM_HOSTED' in os.environ or sys.stdout.isatty())
 
 # %% #726e62ea
 class ConsoleProgressBar(ProgressBar):
@@ -287,13 +286,11 @@ class ConsoleProgressBar(ProgressBar):
     end:str=''
 
     def __init__(self, gen, total=None, display=True, leave=True, parent=None, master=None, txt_len=60):
-        self.cols,_ = shutil.get_terminal_size((100, 40))
-        if self.cols > MAX_COLS: self.cols=MAX_COLS
+        self.cols = min(shutil.get_terminal_size((100, 40)).columns, MAX_COLS)
         self.length = self.cols-txt_len
         self.max_len,self.prefix = 0,''
-        #In case the filling char returns an encoding error
-        try: print(self.fill, end='\r', flush=FLUSH)
-        except: self.fill = 'X'
+        try: self.fill.encode(getattr(sys.stdout, 'encoding', None) or 'utf-8')
+        except UnicodeEncodeError: self.fill = 'X'
         super().__init__(gen, total, display, leave, parent, master)
 
     def on_interrupt(self):
@@ -301,60 +298,49 @@ class ConsoleProgressBar(ProgressBar):
         self.on_iter_end()
 
     def on_iter_end(self):
-        if not self.leave and printing():
-            print(f'\r{self.prefix}' + ' ' * (self.max_len - len(f'\r{self.prefix}')), end='\r', flush=FLUSH)
+        if self.display and not self.leave and printing(): WRITER_FN(('\r'+self.prefix).ljust(self.max_len), end='\r', flush=FLUSH)
         super().on_iter_end()
 
     def on_update(self, val, text):
-        if self.display:
-            if self.length > self.cols-len(text)-len(self.prefix)-4:
-                self.length = self.cols-len(text)-len(self.prefix)-4
-            filled_len = int(self.length * val // self.total) if self.total else 0
-            bar = self.fill * filled_len + '-' * (self.length - filled_len)
-            to_write = f'\r{self.prefix} |{bar}| {text}'
-            # if self.total and val >= self.total: end = '\r'
-            # else: end = self.end
-            if len(to_write) > self.max_len: self.max_len=len(to_write)
-            if printing(): WRITER_FN(to_write, end='', flush=FLUSH)
+        if not self.display or not printing(): return
+        self.length = min(self.length, self.cols-len(text)-len(self.prefix)-4)
+        filled = int(self.length * val // self.total) if self.total else 0
+        bar = (self.fill * filled).ljust(self.length, '-')
+        line = f'\r{self.prefix} |{bar}| {text}'
+        self.max_len = max(len(line), self.max_len)
+        WRITER_FN(line, end='', flush=FLUSH)
 
 # %% #f8305b04
 def print_and_maybe_save(line):
     WRITER_FN(line)
     if SAVE_PATH is not None:
-        attr = "a" if os.path.exists(SAVE_PATH) else "w"
-        with open(SAVE_PATH, attr) as f: f.write(line + '\n')
+        with open(SAVE_PATH, 'a') as f: f.write(line + '\n')
 
 # %% #a26b60df
 class ConsoleMasterBar(MasterBar):
     pcls = ConsoleProgressBar
     def __init__(self, gen, total=None, hide_graph=False, order=None, clean_on_interrupt=False, total_time=False):
-        super().__init__(gen, ConsoleProgressBar, total)
+        super().__init__(gen, self.pcls, total)
         self.total_time = total_time
 
     def add_child(self, child):
         self.child = child
-        v = 0 if self.main_bar.last_v is None else self.main_bar.last_v
-        self.child.prefix = f'Epoch {v+1}/{self.main_bar.total} :'
-        self.child.display = True
+        child.prefix = f'Epoch {(self.main_bar.last_v or 0)+1}/{self.main_bar.total} :'
+        child.display = True
 
     def on_iter_begin(self):
-        super().on_iter_begin()
-        if SAVE_PATH is not None and os.path.exists(SAVE_PATH) and not SAVE_APPEND:
-            with open(SAVE_PATH, 'w') as f: f.write('')
+        if SAVE_PATH is not None and not SAVE_APPEND and os.path.exists(SAVE_PATH): Path(SAVE_PATH).write_text('')
+
+    def on_iter_end(self):
+        if self.total_time: print_and_maybe_save(self._time_text())
 
     def write(self, line, table=False):
         if table:
-            text = ''
             if not hasattr(self, 'names'):
-                self.names = [name + ' ' * (8-len(name)) if len(name) < 8 else name for name in line]
-                text = '  '.join(self.names)
-            else:
-                for (t,name) in zip(line,self.names): text += t + ' ' * (2 + len(name)-len(t))
-            print_and_maybe_save(text)
-        else: print_and_maybe_save(line)
-        if self.total_time:
-            total_time = format_time(time() - self.start_t)
-            print_and_maybe_save(f'Total time: {total_time}')
+                self.names = [name.ljust(8) for name in line]
+                line = '  '.join(self.names)
+            else: line = ''.join(t.ljust(len(name)+2) for t,name in zip(line,self.names))
+        print_and_maybe_save(line)
 
     def show_imgs(*args, **kwargs): pass
     def update_graph(*args, **kwargs): pass

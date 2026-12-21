@@ -36,18 +36,19 @@ for i in (mb:=master_bar(range(10))):
 
 ### Example 2
 
-To add a graph that get plots as the training goes, just use the command `mb.update_graphs`. It will create the figure on its first use. Arguments are:
-- `graphs`: a list of graphs to be plotted (each of the form `[x,y]`)
-- `x_bounds`: the min and max values of the x axis (if `None`, it will those given by the graphs)
-- `y_bounds`: the min and max values of the y axis (if `None`, it will those given by the graphs)
+In a notebook, `mb.update_graph` creates a figure on the first call and redraws it on each subsequent call. Here we plot two curves, updating them every ten steps.
 
-Note that it's best to specify `x_bounds` and `y_bounds`, otherwise the box will change as the loop progresses.
-
-Additionally, we can give the label of each graph via the command `mb.names` (should have as many elements as the graphs argument).
+- `graphs` contains one `[x, y]` pair per curve.
+- `x_bounds` and `y_bounds` set the minimum and maximum on each axis. Leave either at `None` to scale that axis to the data. Fix both to keep the axes steady as the curves grow.
+- Set `mb.names` to one label per curve for the legend.
 
 ``` python
+from fastprogress.fastprogress import master_bar
 import numpy as np
-for i in mb:=master_bar(range(10), names=['cos', 'sin']):
+
+mb = master_bar(range(10))
+mb.names = ['cos', 'sin']
+for i in mb:
     for j in mb.progress(range(100)):
         if j%10 == 0:
             k = 100 * i + j
@@ -64,7 +65,7 @@ for i in mb:=master_bar(range(10), names=['cos', 'sin']):
 
 <img src="https://github.com/fastai/fastprogress/raw/master/images/pb_cos.gif" width="600">
 
-Here is the rendering in console:
+In a terminal the same code shows progress bars and messages. `mb.update_graph` does nothing there:
 
 <img src="https://github.com/fastai/fastprogress/raw/master/images/pb_console.gif" width="800">
 

@@ -2,6 +2,18 @@
 
 <!-- do not remove -->
 
+## 1.1.7
+
+### New Features
+
+- Remove legacy nbdev version.py and migrate notebooks to fastship ([#127](https://github.com/AnswerDotAI/fastprogress/pull/127)), thanks to [@jph00](https://github.com/jph00)
+
+### Bug Fixes
+
+- Stop at the requested iteration count ([#128](https://github.com/AnswerDotAI/fastprogress/pull/128)), thanks to [@jph00](https://github.com/jph00)
+- Update CLI flags for fastcore.script hyphenation ([#126](https://github.com/AnswerDotAI/fastprogress/pull/126)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.6
 
 ### New Features
@@ -65,4 +77,3 @@
 
 - Move the style overrides to a separate HTML widget ([#79](https://github.com/fastai/fastprogress/pull/79)), thanks to [@jpc](https://github.com/jpc)
   - This fixes performance problems on Safari
-

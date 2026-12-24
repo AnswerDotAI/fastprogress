@@ -90,13 +90,12 @@ class ProgressBar:
         if self.total == 0:
             warn("Your generator is empty.")
             return self.on_update(0, '100% [0/0]')
-        pct = '' if self.total is None else f'{100 * val/self.total:.2f}% '
-        tot = '?' if self.total is None else str(self.total)
-        elapsed_t = self.last_t - self.start_t
-        remaining_t = '?' if self.pred_t is None else format_time(self.pred_t - elapsed_t)
-        elapsed_t = format_time(elapsed_t)
+        if self.total is None: pct,tot = '', '?'
+        else: pct,tot = f'{100 * val/self.total:.2f}% ', self.total
+        elapsed = self.last_t - self.start_t
+        remaining = '?' if self.pred_t is None else format_time(self.pred_t - elapsed)
         end = f'... {self.comment}' if self.comment else ''
-        self.on_update(val, f'{pct}[{val}/{tot} {elapsed_t}{self.lt}{remaining_t}{end}]')
+        self.on_update(val, f'{pct}[{val}/{tot} {format_time(elapsed)}{self.lt}{remaining}{end}]')
 
 # %% #d0d4f893
 @patch

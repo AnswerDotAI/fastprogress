@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.8
+
+### Bug Fixes
+
+- Display populated graphs on the first update ([#129](https://github.com/AnswerDotAI/fastprogress/pull/129)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.7
 
 ### New Features

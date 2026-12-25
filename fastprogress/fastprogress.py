@@ -155,7 +155,8 @@ class MasterBar(ProgressBar):
     def on_iter_end(self):   pass
     def add_child(self, child): pass
     def write(self, line):      pass
-    def update_graph(self, graphs, x_bounds, y_bounds): pass
+    def show_imgs(*args, **kwargs): pass
+    def update_graph(*args, **kwargs): pass
     def _time_text(self): return f'Total time: {format_time(time.time()-self.main_bar.start_t)}'
     def __iter__(self): return iter(self.main_bar)
     def update(self, val): self.main_bar.update(val)
@@ -212,10 +213,6 @@ class NBMasterBar(MasterBar):
         if self.clean_on_interrupt: self.out.update(HTML(''))
 
     def on_iter_end(self):
-        if hasattr(self, 'graph_fig'):
-            import matplotlib.pyplot as plt
-            plt.close(self.graph_fig)
-            self.graph_out.update(self.graph_fig)
         hdr = [P(self._time_text())] if self.total_time else []
         if hasattr(self, 'out'): self.out.update(Div(*hdr, *self.text_parts))
 
@@ -258,13 +255,14 @@ def update_graph(self:NBMasterBar, graphs, x_bounds=None, y_bounds=None, figsize
     import matplotlib.pyplot as plt
     if not hasattr(self, 'graph_fig'):
         self.graph_fig, self.graph_ax = plt.subplots(1, figsize=figsize)
-        self.graph_out = display(self.graph_ax.figure, display_id=True)
-    self.graph_ax.clear()
+        plt.close(self.graph_fig)
+    else: self.graph_ax.clear()
     for i,g in enumerate(graphs): self.graph_ax.plot(*g, label=self.names[i] if i<len(self.names) else '')
     self.graph_ax.legend(loc='upper right')
     if x_bounds is not None: self.graph_ax.set_xlim(*x_bounds)
     if y_bounds is not None: self.graph_ax.set_ylim(*y_bounds)
-    self.graph_out.update(self.graph_ax.figure)
+    if not hasattr(self, 'graph_out'): self.graph_out = display(self.graph_fig, display_id=True)
+    else: self.graph_out.update(self.graph_fig)
 
 # %% #da087015
 NO_BAR = False
@@ -340,9 +338,6 @@ class ConsoleMasterBar(MasterBar):
                 line = '  '.join(self.names)
             else: line = ''.join(t.ljust(len(name)+2) for t,name in zip(line,self.names))
         print_and_maybe_save(line)
-
-    def show_imgs(*args, **kwargs): pass
-    def update_graph(*args, **kwargs): pass
 
 # %% #57f58d79
 if IN_NOTEBOOK: master_bar, progress_bar = NBMasterBar, NBProgressBar

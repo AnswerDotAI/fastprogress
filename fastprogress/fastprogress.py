@@ -69,9 +69,9 @@ def html_progress_bar(value, total, label, interrupted=False):
 # %% #57de883f
 def text2html_table(items):
     "Put the texts in `items` in an HTML table."
-    hdr = Tr(map(Th, items[0]))
-    rows = [Tr(map(Td, line)) for line in items[1:]]
-    return Table(Thead(hdr), Tbody(*rows), cls='fastprogress')
+    head = Thead(Tr(map(Th, items[0])))
+    body = Tbody(Tr(map(Td, line)) for line in items[1:])
+    return Table(head, body, cls='fastprogress')
 
 # %% #b796839a
 class ProgressBar:

@@ -12,7 +12,7 @@ authors = [{name = "Sylvain Gugger and Jeremy Howard", email = "info@fast.ai"}]
 keywords = ['jupyter', 'notebook', 'progressbar']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 4 - Beta", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=1.10.0', 'python-fasthtml>=0.12.34']
-version = "1.1.9"
+version = "1.1.10"
 
 [project.urls]
 Repository = "https://github.com/answerdotai/fastprogress"

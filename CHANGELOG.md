@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.9
+
+### New Features
+
+- Expose whether a progress bar displays graphs ([#130](https://github.com/AnswerDotAI/fastprogress/pull/130)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.8
 
 ### Bug Fixes

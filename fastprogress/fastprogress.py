@@ -315,7 +315,7 @@ def print_and_maybe_save(line):
 
 # %% #a26b60df
 class ConsoleMasterBar(MasterBar):
-    pcls = ConsoleProgressBar
+    pcls,hide_graph = ConsoleProgressBar,True
     def __init__(self, gen, total=None, hide_graph=False, order=None, clean_on_interrupt=False, total_time=False):
         super().__init__(gen, self.pcls, total)
         self.total_time = total_time

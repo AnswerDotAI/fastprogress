@@ -76,9 +76,10 @@ def text2html_table(items):
 # %% #b796839a
 class ProgressBar:
     update_every,first_its,lt = 0.2,5,'<'
-    def __init__(self, gen, total=None, display=True, leave=True, parent=None, master=None, comment=''):
+    def __init__(self, gen=None, total=None, display=True, leave=True, parent=None, master=None, comment=''):
         store_attr()
-        self.total = None if total=='noinfer' else len(gen) if total is None else total
+        if total=='noinfer': self.total = None
+        elif total is None and gen is not None: self.total = len(gen)
         if parent is not None:
             self.leave,self.display = False,False
             parent.add_child(self)
@@ -86,14 +87,13 @@ class ProgressBar:
 
     def on_update(self, val, text): pass
 
-    def update_bar(self, val):
+    def update_bar(self, val, elapsed, remaining):
         if self.total == 0:
             warn("Your generator is empty.")
             return self.on_update(0, '100% [0/0]')
         if self.total is None: pct,tot = '', '?'
         else: pct,tot = f'{100 * val/self.total:.2f}% ', self.total
-        elapsed = self.last_t - self.start_t
-        remaining = '?' if self.pred_t is None else format_time(self.pred_t - elapsed)
+        remaining = '?' if remaining is None else format_time(remaining)
         end = f'... {self.comment}' if self.comment else ''
         self.on_update(val, f'{pct}[{val}/{tot} {format_time(elapsed)}{self.lt}{remaining}{end}]')
 
@@ -103,19 +103,24 @@ def update(self:ProgressBar, val):
     done = self.total is not None and val >= self.total
     if val == 0 or self.last_v is None:
         if self.last_v is None: self.on_iter_begin()
-        self.start_t = self.last_t = time.time()
-        self.pred_t,self.wait_for = None,1
+        self.start_t,self.wait_for = time.time(),1
+        elapsed,remaining = 0,None
     elif done or val<=self.first_its or val>=self.last_v+self.wait_for:
-        self.last_t = time.time()
-        avg = (self.last_t-self.start_t) / val
+        elapsed = time.time() - self.start_t
+        avg = elapsed / val
         self.wait_for = max(int(self.update_every/(avg+1e-8)), 1)
-        self.pred_t = None if self.total is None else avg*self.total
+        remaining = None if self.total is None else avg*(self.total-val)
     else: return
     self.last_v = val
-    self.update_bar(val)
-    if done:
-        self.on_iter_end()
-        self.last_v = None
+    self.update_bar(val, elapsed, remaining)
+    if done: self.finish()
+
+@patch
+def finish(self:ProgressBar):
+    "Close an active bar, including when the loop ends early."
+    if self.last_v is None: return
+    self.last_v = None
+    self.on_iter_end()
 
 @patch
 def on_iter_begin(self:ProgressBar):
@@ -124,6 +129,7 @@ def on_iter_begin(self:ProgressBar):
 @patch
 def on_interrupt(self:ProgressBar):
     if self.master is not None: self.master.on_interrupt()
+    self.finish()
 
 @patch
 def on_iter_end(self:ProgressBar):
@@ -148,7 +154,7 @@ def __iter__(self:ProgressBar):
         raise
 
 # %% #3f1a9fb0
-class MasterBar(ProgressBar):
+class MasterBar:
     def __init__(self, gen, cls, total=None): self.main_bar = cls(gen, total=total, display=False, master=self)
     def on_iter_begin(self): pass
     def on_interrupt(self):  pass
@@ -160,6 +166,7 @@ class MasterBar(ProgressBar):
     def _time_text(self): return f'Total time: {format_time(time.time()-self.main_bar.start_t)}'
     def __iter__(self): return iter(self.main_bar)
     def update(self, val): self.main_bar.update(val)
+    def finish(self): self.main_bar.finish()
     def progress(self, *args, **kwargs): return self.pcls(*args, parent=self, **kwargs)
 
 # %% #b80bcf77
@@ -176,7 +183,6 @@ class NBProgressBar(ProgressBar):
     def on_interrupt(self):
         self.on_update(0, 'Interrupted', interrupted=True)
         super().on_interrupt()
-        self.on_iter_end()
 
     def on_iter_end(self):
         from IPython.display import HTML
@@ -188,12 +194,12 @@ class NBProgressBar(ProgressBar):
         self.progress = html_progress_bar(val, self.total, text, interrupted)
         if self.display: self.out.update(self.progress)
         elif self.parent is not None: self.parent.show()
-        elif hasattr(self, '_parent_show'): self._parent_show()
+        elif self.master is not None: self.master.show()
 
 # %% #96ae7992
 class NBMasterBar(MasterBar):
     pcls = NBProgressBar
-    def __init__(self, gen, total=None, hide_graph=False, order=None, clean_on_interrupt=False, total_time=False,
+    def __init__(self, gen=None, total=None, hide_graph=False, order=None, clean_on_interrupt=False, total_time=False,
             names=('train', 'valid'), hdrs=None):
         super().__init__(gen, self.pcls, total)
         if order is None: order = ['pb1', 'text', 'pb2']
@@ -205,7 +211,6 @@ class NBMasterBar(MasterBar):
         from IPython.display import display
         show_styles()
         self.out = display(Div(html_progress_bar(0, self.main_bar.total, "")), display_id=True)
-        self.main_bar._parent_show = self.show
         if self.hdrs is not None: self.write(self.hdrs, table=True)
 
     def on_interrupt(self):
@@ -282,17 +287,13 @@ class ConsoleProgressBar(ProgressBar):
     fill:str='█'
     end:str=''
 
-    def __init__(self, gen, total=None, display=True, leave=True, parent=None, master=None, txt_len=60):
+    def __init__(self, gen=None, total=None, display=True, leave=True, parent=None, master=None, txt_len=60):
         self.cols = min(shutil.get_terminal_size((100, 40)).columns, MAX_COLS)
         self.length = self.cols-txt_len
         self.max_len,self.prefix = 0,''
         try: self.fill.encode(getattr(sys.stdout, 'encoding', None) or 'utf-8')
         except UnicodeEncodeError: self.fill = 'X'
         super().__init__(gen, total, display, leave, parent, master)
-
-    def on_interrupt(self):
-        super().on_interrupt()
-        self.on_iter_end()
 
     def on_iter_end(self):
         if self.display and not self.leave and printing(): WRITER_FN(('\r'+self.prefix).ljust(self.max_len), end='\r', flush=FLUSH)
@@ -316,7 +317,7 @@ def print_and_maybe_save(line):
 # %% #a26b60df
 class ConsoleMasterBar(MasterBar):
     pcls,hide_graph = ConsoleProgressBar,True
-    def __init__(self, gen, total=None, hide_graph=False, order=None, clean_on_interrupt=False, total_time=False):
+    def __init__(self, gen=None, total=None, hide_graph=False, order=None, clean_on_interrupt=False, total_time=False):
         super().__init__(gen, self.pcls, total)
         self.total_time = total_time
 

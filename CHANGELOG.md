@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.10
+
+### New Features
+
+- Drive progress bars by total and finish them once ([#131](https://github.com/AnswerDotAI/fastprogress/pull/131)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.9
 
 ### New Features
